@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Password Vault | Project #31</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <p class="eyebrow">Project #31</p>
+      <h1>Password vault</h1>
+      <p class="lead">Passwords are encrypted with Fernet before they are stored.</p>
+    </header>
+
+    <form id="form" class="panel">
+      <div class="grid">
+        <label class="field"><span>Site</span><input id="site" required placeholder="GitHub" /></label>
+        <label class="field"><span>Username</span><input id="username" required placeholder="you@example.com" /></label>
+        <label class="field"><span>Password</span><input id="password" required type="password" placeholder="Secret" /></label>
+        <label class="field"><span>Notes</span><input id="notes" placeholder="Optional" /></label>
+      </div>
+      <button class="primary" type="submit">Save entry</button>
+    </form>
+
+    <section class="panel">
+      <h2>Saved entries</h2>
+      <p id="empty" class="muted">Nothing saved yet.</p>
+      <ul id="list" class="list"></ul>
+    </section>
+
+    <p class="credit">Manzi's 100 Projects Roadmap</p>
+  </main>
+
+  <script>
+    const listEl = document.getElementById("list");
+    const emptyEl = document.getElementById("empty");
+    const form = document.getElementById("form");
+
+    function row(secret) {
+      const li = document.createElement("li");
+
+      const info = document.createElement("div");
+      info.className = "info";
+      const site = document.createElement("strong");
+      site.textContent = secret.site;
+      const user = document.createElement("span");
+      user.textContent = secret.username;
+      info.append(site, user);
+
+      const actions = document.createElement("div");
+      actions.className = "actions";
+
+      const reveal = document.createElement("button");
+      reveal.textContent = "Reveal";
+      reveal.addEventListener("click", async () => {
+        const response = await fetch("/api/secrets/" + secret.id + "/password");
+        const data = await response.json();
+        if (!response.ok) return alert(data.error);
+        const shown = document.createElement("code");
+        shown.textContent = data.password;
+        info.replaceChildren(site, shown);
+        setTimeout(() => info.replaceChildren(site, user), 8000);
+      });
+
+      const remove = document.createElement("button");
+      remove.textContent = "Delete";
+      remove.className = "danger";
+      remove.addEventListener("click", async () => {
+        if (!confirm("Delete " + secret.site + "?")) return;
+        await fetch("/api/secrets/" + secret.id, { method: "DELETE" });
+        load();
+      });
+
+      actions.append(reveal, remove);
+      li.append(info, actions);
+      return li;
+    }
+
+    async function load() {
+      const response = await fetch("/api/secrets");
+      const secrets = await response.json();
+      listEl.replaceChildren(...secrets.map(row));
+      emptyEl.hidden = secrets.length > 0;
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const payload = {
+        site: document.getElementById("site").value,
+        username: document.getElementById("username").value,
+        password: document.getElementById("password").value,
+        notes: document.getElementById("notes").value
+      };
+      const response = await fetch("/api/secrets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        return alert(data.error);
+      }
+      form.reset();
+      load();
+    });
+
+    load();
+  </script>
+</body>
+</html>
